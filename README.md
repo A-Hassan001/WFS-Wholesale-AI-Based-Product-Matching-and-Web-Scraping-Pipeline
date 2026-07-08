@@ -2,7 +2,7 @@
 
 ## Overview
 
-This project implements an automated pipeline for matching client product data with web-scraped catalog data using Google Gemini AI. The system enriches client CSV files with product images, variants, specifications, and confidence scores through intelligent product matching.
+This project implements an automated pipeline for matching client product data with web-scraped catalog data using Google Gemini AI. The system enriches client CSV files with product images, variants, specifications, and confidence scores for effective product matching.
 
 ## Project Flow
 
@@ -60,17 +60,25 @@ wfswholesale/
   settings.py       Scrapy configuration (politeness, async settings)
   pipelines.py      Image pipeline for Scrapy
   middlewares.py    Request/response middleware
-  requirements.txt  Scrapy dependencies
 
 match_images_gemini.py      Core matching engine using Google Gemini
 run_pipeline.py             Main orchestrator script
-config.json                 Configuration (model, batch size, confidence threshold)
-requirements.txt            Root dependencies (google-genai, scrapy)
+input/
+  config.json                 Configuration (model, batch size, confidence threshold)
+  wfs_client_data.csv        Client product data (input)
+scraped_data/
+  wfs_scraped_data.csv       Scraped WFS catalog (output from scraper)
+output/
+  wfs_client_data_with_images.csv  Enriched client data with matches
+  match_report.csv           Summary report
+  images/                    Downloaded product images
+  gemini_match_cache.json    API response cache for efficiency
+requirements.txt            Dependencies
 ```
 
 ## Configuration
 
-Edit `config.json` to customize behavior:
+Create `input/config.json` to customize behavior:
 
 ```json
 {
@@ -79,14 +87,17 @@ Edit `config.json` to customize behavior:
     "model": "gemini-2.5-flash",
     "batch_size": 15,
     "min_confidence": 50
-  }
+  },
+  "gemini_api_key": "your-api-key-here"
 }
 ```
 
+**Configuration Options:**
 - **match_column_name**: CSV column used for matching (case-insensitive)
 - **model**: Gemini model version
 - **batch_size**: Products processed per API call
 - **min_confidence**: Minimum score (0-100) to consider a match valid
+- **gemini_api_key**: Your Google Gemini API key (can also use environment variable)
 
 ## Installation and Setup
 
@@ -103,11 +114,19 @@ source venv/bin/activate  # or `venv\Scripts\activate` on Windows
 
 # Install dependencies
 pip install -r requirements.txt
-pip install -r wfswholesale/requirements.txt
 
-# Set environment variables
+# Create input directory and config file
+mkdir -p input
+# Then create input/config.json with your API key (see Configuration section above)
+
+# Place your client data at:
+# input/wfs_client_data.csv
+```
+
+**Alternative: Environment Variable**
+If you prefer not to store the API key in `config.json`, set it as an environment variable:
+```bash
 export GEMINI_API_KEY="your-api-key-here"
-# or create .env file with: GEMINI_API_KEY=your-api-key-here
 ```
 
 ## Usage
@@ -118,8 +137,8 @@ export GEMINI_API_KEY="your-api-key-here"
 python run_pipeline.py
 ```
 
-**Options:**
-- `--config CONFIG_PATH`: Specify configuration file (default: config.json)
+**Command-line Options:**
+- `--config CONFIG_PATH`: Specify configuration file (default: `input/config.json`)
 - `--match-column COLUMN`: Override match column from config
 - `--refresh`: Ignore cache and re-run all Gemini matching
 - `--skip-scrape`: Skip web scraping phase, use existing scraped data
@@ -138,6 +157,9 @@ python match_images_gemini.py --rebuild-only
 
 # Retry previously unmatched items
 python match_images_gemini.py --retry-unmatched
+
+# Refresh all matches (ignore cache)
+python match_images_gemini.py --refresh
 ```
 
 ## Output Example
@@ -149,7 +171,7 @@ python match_images_gemini.py --retry-unmatched
 
 ## Performance Metrics
 
-Based on test run:
+Based on recent test run:
 - **Total Products**: 273
 - **Successfully Matched**: 215 (78.8%)
 - **Low Confidence**: 0
@@ -161,23 +183,70 @@ Based on test run:
 ## Technical Specifications
 
 ### Dependencies
-- **google-genai** (≥1.0.0): Google Gemini API client
-- **scrapy** (≥2.11.0): Web scraping framework
-- **pandas**: Data manipulation
-- **rapidfuzz**: Fuzzy string matching
-- **python-dotenv**: Environment configuration
-- **requests**: HTTP library for image downloads
+- **Scrapy** (2.12.0): Web scraping framework
+- **google-genai** (via genai module): Google Gemini API client
+- **requests** (2.34.2): HTTP library for image downloads
+- **itemadapter** (0.10.0): Scrapy item adaptation
+- **protobuf** (7.35.1): Protocol buffer support
 
 ### API Integration
 - Uses Google Gemini for intelligent product matching
 - Implements structured JSON responses with confidence scoring
 - Handles rate limiting with adaptive backoff
+- Caches results to minimize API calls
 
 ### Error Handling
 - Missing SKU detection
-- API request retry logic (up to 5 attempts)
+- API request retry logic (up to 5 attempts with exponential backoff)
 - Image download error recovery
 - Cache persistence for fault tolerance
+- JSON parsing validation with descriptive error messages
+
+## Recent Updates (July 2026)
+
+### Configuration Management
+- **Config file moved** to `input/config.json` (was in root)
+- **API key now stored in config** instead of only environment variables
+- **Better error handling** for missing config and API keys
+- **Config object passed** through function chain for cleaner dependency management
+
+### Code Improvements
+- Removed deprecated python-dotenv dependency
+- Cleaned up unused code and comments
+- Added JSON parsing error handling with detailed error messages
+- Updated all requirements with pinned versions
+- Improved code clarity and maintainability
+
+## Troubleshooting
+
+### Missing config.json
+Ensure `input/config.json` exists with your Gemini API key before running:
+```bash
+mkdir -p input
+cat > input/config.json << 'EOF'
+{
+  "match_column_name": "name",
+  "gemini": {
+    "model": "gemini-2.5-flash",
+    "batch_size": 15,
+    "min_confidence": 50
+  },
+  "gemini_api_key": "your-api-key-here"
+}
+EOF
+```
+
+### Rate Limiting
+The pipeline implements automatic backoff and retry logic. If you encounter rate limits:
+- Reduce `batch_size` in config.json
+- Increase `min_confidence` to skip borderline matches
+- Use cache by not specifying `--refresh`
+
+### Image Download Issues
+If images fail to download:
+- Check image URLs in the scraped data
+- Verify network connectivity
+- Check `output/` directory permissions
 
 ## License
 
