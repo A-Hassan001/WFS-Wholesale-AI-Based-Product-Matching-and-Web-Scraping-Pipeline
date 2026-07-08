@@ -1,6 +1,0 @@
-pandas
-rapidfuzz
-python-dotenv
-groq
-openai
-google-genai

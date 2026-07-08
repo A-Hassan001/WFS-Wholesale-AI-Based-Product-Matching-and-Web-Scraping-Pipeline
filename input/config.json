@@ -1,5 +1,7 @@
 {
+  "gemini_api_key": "AQ.Ab8RN6KpPzLa0Z8rfNy2N5J__lj7Zy1TZ5LtxgT7qiCd5UqKBw",
   "match_column_name": "name",
+
   "gemini": {
     "model": "gemini-2.5-flash",
     "batch_size": 15,
