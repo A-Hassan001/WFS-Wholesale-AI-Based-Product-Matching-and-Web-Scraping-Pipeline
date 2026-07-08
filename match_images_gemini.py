@@ -17,16 +17,12 @@ import re
 import time
 import requests
 from pathlib import Path
-from dotenv import load_dotenv
 
 from google import genai
 from google.genai import types
 
-load_dotenv()
-# DEFAULT_CONFIG_PATH = Path(__file__).parent / "config.json"
 
 DEFAULT_CLIENT = Path(__file__).parent / "input/wfs_client_data.csv"
-# DEFAULT_SCRAPED = Path(__file__).parent / "output/wfs_scraped_data.csv"
 DEFAULT_SCRAPED = Path(__file__).parent / "scraped_data/wfs_scraped_data.csv"
 DEFAULT_OUTPUT = Path(__file__).parent / "output/wfs_client_data_with_images.csv"
 DEFAULT_REPORT = Path(__file__).parent / "output/match_report.csv"
@@ -192,7 +188,11 @@ def parse_gemini_response(text: str, expected_skus: list[str]) -> list[dict]:
         cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
         cleaned = re.sub(r"\s*```$", "", cleaned)
 
-    data = json.loads(cleaned)
+    try:
+        data = json.loads(cleaned)
+    except json.JSONDecodeError:
+        raise ValueError(f"Invalid Gemini JSON:\n{cleaned}")
+
     if not isinstance(data, list):
         raise ValueError("Gemini response is not a JSON array")
 
@@ -260,16 +260,16 @@ def match_batch(
     response_text = call_gemini(client, model, prompt)
     return parse_gemini_response(response_text, expected_skus)
 
-def get_api_key() -> str:
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise ValueError("GEMINI_API_KEY not found in environment")
-    return api_key
+def get_api_key(config: dict | None) -> str:
+    if not config:
+        raise ValueError("❌ config.json not loaded or empty")
 
-    # api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-    # if not api_key:
-    #     raise RuntimeError("Missing API key. Set GEMINI_API_KEY or GOOGLE_API_KEY in your environment.")
-    # return api_key
+    api_key = config.get("gemini_api_key")
+
+    if not api_key:
+        raise ValueError("❌ GEMINI API key missing in config.json")
+
+    return api_key
 
 
 def merge_images_gemini(
@@ -285,7 +285,8 @@ def merge_images_gemini(
     match_column: str = DEFAULT_MATCH_COLUMN,
     retry_unmatched: bool = False,
     rebuild_only: bool = False,
-    images_dir: Path | None = None,   # ✅ ADD THIS
+    images_dir: Path | None = None,
+    config: dict | None = None,
 ) -> dict:
     client_fields, client_rows = read_csv(client_path)
     _, scraped_rows = read_csv(scraped_path)
@@ -301,7 +302,7 @@ def merge_images_gemini(
                 retry_skus.add(sku)
         print(f"Retrying {len(retry_skus)} previously unmatched rows...")
 
-    gemini_client = None if rebuild_only else genai.Client(api_key=get_api_key())
+    gemini_client = None if rebuild_only else genai.Client(api_key=get_api_key(config))
 
     extra_fields = [
         "matched_image_url",
@@ -522,18 +523,6 @@ def main() -> None:
     config = load_config(CONFIG_PATH)
     gemini_cfg = config.get("gemini", {})
 
-    # def cfg_path(cli_value, key, default):
-    #     if cli_value is not None:
-    #         return cli_value
-    #     value = paths.get(key)
-    #     return Path(value) if value else default
-
-    # client_path = cfg_path(args.client, "client_csv", DEFAULT_CLIENT)
-    # scraped_path = cfg_path(args.scraped, "scraped_csv", DEFAULT_SCRAPED)
-    # output_path = cfg_path(args.output, "output_csv", DEFAULT_OUTPUT)
-    # report_path = cfg_path(args.report, "report_csv", DEFAULT_REPORT)
-    # cache_path = cfg_path(args.cache, "cache_file", DEFAULT_CACHE)
-
     client_path = DEFAULT_CLIENT
     scraped_path = DEFAULT_SCRAPED
     output_path = DEFAULT_OUTPUT
@@ -570,6 +559,7 @@ def main() -> None:
         images_dir = images_dir,
         retry_unmatched=args.retry_unmatched,
         rebuild_only=args.rebuild_only,
+        config=config,
     )
 
     print("Gemini image matching complete")

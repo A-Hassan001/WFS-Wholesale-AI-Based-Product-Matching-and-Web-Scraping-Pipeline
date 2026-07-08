@@ -5,13 +5,11 @@ import argparse
 import subprocess
 
 from pathlib import Path
-from dotenv import load_dotenv
 
 import match_images_gemini as matcher
 
 
 ROOT = Path(__file__).parent
-load_dotenv()
 
 CLIENT_PATH = ROOT / "input/wfs_client_data.csv"
 SCRAPED_PATH = ROOT / "scraped_data/wfs_scraped_data.csv"
@@ -20,7 +18,7 @@ REPORT_PATH = ROOT / "output/match_report.csv"
 CACHE_PATH = ROOT / "output/gemini_match_cache.json"
 IMAGES_DIR = ROOT / "output/images"
 
-DEFAULT_CONFIG_PATH = ROOT / "config.json"
+DEFAULT_CONFIG_PATH = ROOT / "input/config.json"
 
 
 def load_config(path: Path) -> dict:
@@ -48,7 +46,7 @@ def main():
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
     parser.add_argument("--match-column", default=None)
     parser.add_argument("--refresh", action="store_true")
-    parser.add_argument("--skip-scrape", action="store_true")  # ✅ added
+    parser.add_argument("--skip-scrape", action="store_true")
 
     args = parser.parse_args()
 
@@ -94,6 +92,7 @@ def main():
         retry_unmatched=False,
         rebuild_only=False,
         images_dir=images_dir,
+        config=config,
     )
 
     print("\n=== PIPELINE COMPLETE ===")
