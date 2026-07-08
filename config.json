@@ -1,0 +1,8 @@
+{
+  "match_column_name": "name",
+  "gemini": {
+    "model": "gemini-2.5-flash",
+    "batch_size": 15,
+    "min_confidence": 50
+  }
+}

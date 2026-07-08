@@ -1,0 +1,12 @@
+=== PIPELINE COMPLETE ===
+Total rows:        273
+Matched:           215
+Low confidence:    0
+Unmatched:         58
+Cache hits:        15
+API calls:         18
+Avg match:         99.5%
+Output CSV:        D:\ALi\office work\wfswholesale_pipeline\output\wfs_client_data_with_images.csv
+Images directory:  D:\ALi\office work\wfswholesale_pipeline\output\images
+
+Process finished with exit code 0
