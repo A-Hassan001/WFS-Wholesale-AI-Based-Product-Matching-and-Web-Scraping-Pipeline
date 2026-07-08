@@ -248,10 +248,8 @@ If images fail to download:
 - Verify network connectivity
 - Check `output/` directory permissions
 
-## License
+## Author
 
-Unlicensed (Proprietary)
-
-## Support
-
-For issues or questions, contact the project maintainer.
+- **Name:** A-Hassan001
+- **Status:** Active and Maintained
+- **Repository:** https://github.com/A-Hassan001/WFS-Wholesale-AI-Based-Product-Matching-and-Web-Scraping-Pipeline
